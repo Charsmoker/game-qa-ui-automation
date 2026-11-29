@@ -38,11 +38,11 @@ uv run pytest -k mall         # 名字含 mall 的用例
 uv run pytest --lf            # 只重跑上次失败的
 ```
 
-也可以走统一入口（等价于 pytest，固定从 `tests` 开始）：
+也可以走根目录的 `run.py`（等价于 `pytest tests`，方便记不住参数时用）：
 
 ```powershell
-uv run python -m src.run
-uv run python -m src.run -k mall
+uv run python run.py
+uv run python run.py -k mall
 ```
 
 > CI 环境建议设置 `PYTHONUTF8=1`，否则中文日志在控制台可能乱码。
@@ -64,7 +64,7 @@ uv run python -m src.run -k mall
 - `conftest.py`：pytest 全局夹具（配置、日志、设备、截图目录）
 - `tests/test_templates.py`：模板资产静态检查（不连设备）
 - `tests/test_mall.py`：环境自检 + 端到端购买流程
-- `src/run.py`：统一入口（配置预检 + 调用 pytest）
+- `run.py`（根目录）：统一入口，等价于 `pytest tests`
 - `src/device/window.py`：连接微信小程序窗口
 - `src/flows/flow_mall.py`：商城购买业务流程与检查点
 - `src/common/step.py`：业务步骤计时与日志
