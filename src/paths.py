@@ -9,7 +9,7 @@
 """集中管理项目路径。"""
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]   # src -> 项目根
+ROOT = Path(__file__).resolve().parents[1]   # src -> 指向项目根：UIAutoMation
 
 SHOT_DIR = ROOT / "Screenshot"               # 测试资产，固定，不进配置
 
