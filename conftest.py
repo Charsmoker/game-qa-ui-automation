@@ -4,13 +4,16 @@
 """pytest 全局夹具。
 
 设计要点：
-- settings：会话级，加载配置 + 初始化日志，整个会话只做一次
+- pytest_configure：最早加载配置 + 初始化日志（连"没选中用例"的情况也能记日志）
+- settings：会话级，把已加载的配置注入给用例
 - device：会话级，连接小程序窗口；环境问题用 pytest.exit(returncode=2) 终止，
           这样 CI 仍能区分"环境没准备好"和"用例失败"
 - out_dir：函数级，保证每条用例都有可写的截图目录
+- pytest_sessionfinish：把退出码和总耗时写进日志
 """
 
 import logging
+import time
 
 import pytest
 
@@ -19,26 +22,45 @@ from airtest.core.api import auto_setup
 from src.config.dictConfig import init_logger
 from src.config.settings import load_setting
 from src.device import connect_mini_program
-from src.errors import EnvError
+from src.errors import ConfigError, EnvError
 from src.paths import ROOT
 
 LOG_FILENAME = "UIAutoMation.log"
 
 logger = logging.getLogger(__name__)
 
+# 会话开始时间，供 pytest_sessionfinish 算总耗时
+_session_start: float | None = None
+
+# pytest_configure 里加载好的配置，供夹具与报告头复用
+_settings = None
+
+
+def pytest_configure(config):
+    """最早期的初始化：校验配置 + 初始化日志。
+
+    放在这里而不是夹具里，是为了让"一条用例都没选中"（exit 5）
+    或"配置就错了"（exit 2）时，日志和提示同样可靠。
+    """
+    global _settings
+    try:
+        _settings = load_setting()
+    except ConfigError as e:
+        pytest.exit(f"[配置错误] {e}", returncode=2)
+
+    init_logger(_settings.paths.running_log_dir / LOG_FILENAME, _settings.logging)
+    logger.info(
+        "会话开始，生效配置: keyword=%s timeout=%s output=%s",
+        _settings.device.keyword,
+        _settings.device.timeout,
+        _settings.paths.output_dir,
+    )
+
 
 @pytest.fixture(scope="session", autouse=True)
 def settings():
-    """加载并校验 config.yaml，同时初始化日志（整个会话一次）。"""
-    s = load_setting()
-    init_logger(s.paths.running_log_dir / LOG_FILENAME, s.logging)
-    logger.info(
-        "会话开始，生效配置: keyword=%s timeout=%s output=%s",
-        s.device.keyword,
-        s.device.timeout,
-        s.paths.output_dir,
-    )
-    return s
+    """配置已在 pytest_configure 里加载，这里只做注入。"""
+    return _settings
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -60,7 +82,7 @@ def device(settings):
         pytest.exit(f"环境未就绪，无法执行 UI 用例：{e}", returncode=2)
 
     yield hwnd
-    logger.info("会话结束，释放设备 hwnd=%s", hwnd)
+    logger.info("释放设备 hwnd=%s", hwnd)
 
 
 @pytest.fixture
@@ -73,12 +95,31 @@ def out_dir(settings):
 
 def pytest_report_header(config):
     """在 pytest 头部多打印几行，跑的时候一眼看到用的是哪份配置。"""
-    try:
-        s = load_setting()
-    except Exception as e:  # noqa: BLE001 - 配置坏了也要让 pytest 起得来
-        return [f"配置加载失败：{e}"]
+    if _settings is None:
+        return []
     return [
-        f"device.keyword = {s.device.keyword}",
-        f"device.timeout = {s.device.timeout}s",
-        f"output_dir     = {s.paths.output_dir}",
+        f"device.keyword = {_settings.device.keyword}",
+        f"device.timeout = {_settings.device.timeout}s",
+        f"output_dir     = {_settings.paths.output_dir}",
     ]
+
+
+def pytest_sessionstart(session):
+    """记录会话开始时间，供 sessionfinish 算总耗时。"""
+    global _session_start
+    _session_start = time.perf_counter()
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """会话结束：把退出码和总耗时写进日志。
+
+    和之前的 run.py 行为保持一致，方便事后翻日志回答
+    "这次跑完是几、花了多久"。
+    """
+    if _session_start is None:
+        return
+    logger.info(
+        "会话结束：退出码=%s，总耗时 %.2fs",
+        int(exitstatus),
+        time.perf_counter() - _session_start,
+    )

@@ -38,7 +38,7 @@ uv run pytest -k mall         # 名字含 mall 的用例
 uv run pytest --lf            # 只重跑上次失败的
 ```
 
-也可以走统一入口（会先校验配置，再交给 pytest）：
+也可以走统一入口（等价于 pytest，固定从 `tests` 开始）：
 
 ```powershell
 uv run python -m src.run
