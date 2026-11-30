@@ -26,6 +26,15 @@ TPL = {
     "exit_btn": Template(str(SHOT_DIR/"exit_btn.png"), record_pos=(-0.002, 0.238), resolution=(564, 1046)),
 }
 
+# 过程截图文件名：用例里断言"必须有这几张"时也引用这份清单，
+# 避免流程改了截图名、用例还按旧名字断言。
+SHOT_MALL = "01_Mall.png"
+SHOT_DETAILS = "02_Details.png"
+SHOT_BAG = "03_Buy_Success.png"
+SHOT_HOME = "04_Back_Home_Success.png"
+SHOT_FILES = (SHOT_MALL, SHOT_DETAILS, SHOT_BAG, SHOT_HOME)
+
+
 def _get(name: str) -> Template:
     """按名字取模板；名字不存在时给出可用列表，而不是裸 KeyError。"""
     try:
@@ -62,13 +71,13 @@ def buy_in_mall(out_dir: Path) -> None:
     with step("进入商城"):
         _tap("mall_icon")
         _check_exists("Switch_tabs", "未进入商城：商品列表不存在")
-        snapshot(str(out_dir/"01_Mall.png"))
+        snapshot(str(out_dir/SHOT_MALL))
     # ② 选商品进详情
     with step("选商品进详情"):
         _tap("Switch_tabs")
         _tap("Buy_Button")
         _check_exists("buy_btn_true", "未进入商品详情：购买按钮不存在")
-        snapshot(str(out_dir/"02_Details.png"))
+        snapshot(str(out_dir/SHOT_DETAILS))
 
     # ③ 关闭商品详情，切换背包页签
     with step("关闭商品详情，切换背包页签"):
@@ -77,8 +86,8 @@ def buy_in_mall(out_dir: Path) -> None:
         _tap("exit_btn")
         _tap("myBag")
         _check_exists("myBag", "切换失败，找不到背包页签")
-        snapshot(str(out_dir/"03_Buy_Success.png"))
+        snapshot(str(out_dir/SHOT_BAG))
     # ④ 返回首页
     with step("返回首页"):
         _tap("back_home")
-        snapshot(str(out_dir/"04_Back_Home_Success.png"))
+        snapshot(str(out_dir/SHOT_HOME))

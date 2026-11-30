@@ -57,7 +57,7 @@ def pytest_configure(config):
     )
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session")
 def settings():
     """配置已在 pytest_configure 里加载，这里只做注入。"""
     return _settings

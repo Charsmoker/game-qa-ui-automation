@@ -47,6 +47,18 @@ uv run python run.py -k mall
 
 > CI 环境建议设置 `PYTHONUTF8=1`，否则中文日志在控制台可能乱码。
 
+## CI
+
+静态检查与 UI 用例分两步跑，先跑不需要小程序窗口的静态检查，再跑全量：
+
+```powershell
+uv run pytest -m "not smoke and not e2e" -q   # 静态：模板资产检查，没窗口也能过
+uv run pytest -q                              # 全量：静态 + UI
+```
+
+分开的理由：窗口没开时设备夹具会 `pytest.exit(returncode=2)` 中止会话，
+如果和静态检查放在同一次运行里，8 条模板检查还没开始就被"连坐"跳过了。
+
 ## 退出码
 
 沿用 pytest 约定：

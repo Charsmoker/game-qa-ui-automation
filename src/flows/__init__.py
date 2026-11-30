@@ -6,4 +6,4 @@
 # @Author    :Lucas
 
 
-from .flow_mall import buy_in_mall
+from .flow_mall import SHOT_FILES, buy_in_mall

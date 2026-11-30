@@ -11,14 +11,7 @@
 
 import pytest
 
-from src.flows import buy_in_mall
-
-EXPECTED_SHOTS = (
-    "01_Mall.png",
-    "02_Details.png",
-    "03_Buy_Success.png",
-    "04_Back_Home_Success.png",
-)
+from src.flows import SHOT_FILES, buy_in_mall
 
 
 @pytest.mark.smoke
@@ -32,6 +25,6 @@ def test_mall_purchase(device, out_dir) -> None:
     """端到端：进入商城 -> 商品详情 -> 背包页签 -> 返回首页。"""
     buy_in_mall(out_dir)
 
-    for shot in EXPECTED_SHOTS:
+    for shot in SHOT_FILES:
         path = out_dir / shot
         assert path.is_file(), f"流程结束但缺少过程截图：{shot}（目录：{out_dir}）"
