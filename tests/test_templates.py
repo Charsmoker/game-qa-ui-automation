@@ -20,4 +20,3 @@ def test_template_exists(name: str) -> None:
 
     assert path.is_file(), f"模板文件缺失：{name} -> {path}"
     assert path.stat().st_size > 0, f"模板文件为空：{name} -> {path}"
-
