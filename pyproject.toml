@@ -6,8 +6,10 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "airtest>=1.4.3",
+    "pocoui>=1.0.94",
     "pydantic>=2.14.4",
     "pytest>=9.2.0",
+    "pytest-html>=4.2.0",
     "pywin32>=312",
     "pywinauto>=0.6.3",
     "pyyaml>=6.0.4",
@@ -17,8 +19,11 @@ dependencies = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-ra --tb=short"
+addopts = "-ra --tb=short --strict-markers -m \"not demo\""
 markers = [
     "smoke: 冒烟级用例（环境自检等，秒级）",
+    "regression: 回归用例（静态检查等，不连设备）",
     "e2e: 端到端业务流程",
+    "slow: 跑得慢的用例（>30s）",
+    "demo: 故意失败的演示用例，默认不跑",
 ]

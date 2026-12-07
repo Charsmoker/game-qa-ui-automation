@@ -14,10 +14,14 @@
 
 import logging
 import time
+import base64
+import shutil
 
 import pytest
 
-from airtest.core.api import auto_setup
+from pathlib import Path
+
+from airtest.core.api import auto_setup, snapshot
 
 from src.config.dictConfig import init_logger
 from src.config.settings import load_setting
@@ -26,6 +30,7 @@ from src.errors import ConfigError, EnvError
 from src.paths import ROOT
 
 LOG_FILENAME = "UIAutoMation.log"
+FAIL_SHOT_DIR = ROOT / "reports" / "failures"
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +112,7 @@ def pytest_report_header(config):
 def pytest_sessionstart(session):
     """记录会话开始时间，供 sessionfinish 算总耗时。"""
     global _session_start
+    shutil.rmtree(FAIL_SHOT_DIR, ignore_errors=True)
     _session_start = time.perf_counter()
 
 
@@ -123,3 +129,48 @@ def pytest_sessionfinish(session, exitstatus):
         int(exitstatus),
         time.perf_counter() - _session_start,
     )
+
+
+def _save_failure_screenshot(item):
+    path = FAIL_SHOT_DIR / f"{item.name}.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        shot = snapshot(filename=str(path))
+        if shot and Path(shot).exists():
+            return Path(shot)
+    except Exception:
+        pass
+    try:
+        from PIL import ImageGrab
+        ImageGrab.grab().save(path)
+        return path if path.exists() else None
+    except Exception:
+        return None
+
+
+def _failure_log_text(report):
+    parts = [report.longreprtext] if report.longreprtext else []
+    if report.caplog:
+        parts.append("--- captured log ---\n" + report.caplog)
+    return "\n\n".join(parts) or "(no log)"
+
+
+@pytest.hookimpl(hookwrapper=True, trylast=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+    if report.when != "call" or not report.failed:     # 只处理"用例阶段"的失败
+        return
+
+    png = _save_failure_screenshot(item)        # Airtest 设备截图，失败时退到全屏
+    log_text = _failure_log_text(report)  # 本次用例的 caplog + 断言差异
+
+    report.extras = getattr(report, "extras", [])
+    try:
+        from pytest_html import extras
+        if png:
+            content = base64.b64encode(Path(png).read_bytes()).decode("utf-8")
+            report.extras.append(extras.image(content, name="失败截图"))
+        report.extras.append(extras.text(log_text, name="失败日志"))
+    except ImportError:     # 没装 pytest-html 时降级
+        report.sections.append(("失败日志", log_text))
