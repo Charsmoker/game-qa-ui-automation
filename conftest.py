@@ -131,21 +131,30 @@ def pytest_sessionfinish(session, exitstatus):
     )
 
 
-def _save_failure_screenshot(item):
+def _save_failure_screenshot(item: pytest.Item) -> Path | None:
     path = FAIL_SHOT_DIR / f"{item.name}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
+
+    # 首选：Airtest 设备截图（文件写到 path；返回值是 dict，不要拿它当路径）
     try:
-        shot = snapshot(filename=str(path))
-        if shot and Path(shot).exists():
-            return Path(shot)
+        snapshot(filename=str(path))
+        if path.exists():
+            logger.debug("Airtest 截图成功：%s", path)
+            return path
     except Exception:
-        pass
+        logger.debug("Airtest 截图失败，退到全屏截图", exc_info=True)
+
+    # 兜底：全屏
     try:
         from PIL import ImageGrab
         ImageGrab.grab().save(path)
-        return path if path.exists() else None
+        if path.exists():
+            logger.debug("全屏截图成功：%s", path)
+            return path
     except Exception:
-        return None
+        logger.debug("全屏截图失败，本次不附截图", exc_info=True)
+    
+    return None     # 所有路径都没拿到图 → None
 
 
 def _failure_log_text(report):
